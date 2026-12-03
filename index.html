@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050914"><title>AK CHAT</title>
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="brand"><div class="logo">AK</div><div><b>AK CHAT</b><small>Your Personal AI Assistant</small></div></div><button id="clear" class="icon" aria-label="Clear chat">＋</button></header>
+<main id="chat"><section class="welcome"><div class="orb">AK</div><h1>Hey! I'm AK Chat.</h1><p>Ask me anything. Let's figure it out together.</p><div class="chips"><button>Explain a topic simply</button><button>Help me write something</button><button>Give me coding help</button></div></section></main>
+<div id="preview"></div>
+<form id="composer"><label class="icon attach" for="image">＋</label><input id="image" type="file" accept="image/*" hidden><input id="message" autocomplete="off" placeholder="Message AK Chat…" maxlength="4000"><button type="button" id="mic" class="icon">🎙</button><button id="send" class="send" type="submit">➤</button></form>
+<footer>AK CHAT · Demo build</footer>
+<script src="app.js"></script>
+</body></html>
