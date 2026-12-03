@@ -22,10 +22,17 @@ function addMessage(text, sender = "assistant") {
 
   chat.appendChild(row);
   row.scrollIntoView({ behavior: "smooth", block: "end" });
+
   localStorage.setItem("akchat-history", chat.innerHTML);
 }
 
-function sendMessage(event) {
+const oldHistory = localStorage.getItem("akchat-history");
+
+if (oldHistory) {
+  chat.innerHTML = oldHistory;
+}
+
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const message = input.value.trim();
@@ -37,14 +44,34 @@ function sendMessage(event) {
   addMessage(message, "user");
   input.value = "";
 
-  setTimeout(() => {
-    addMessage(
-      "Hi! I'm AK Chat. I received your message. Real AI connection is coming soon!"
-    );
-  }, 400);
-}
+  const loading = document.createElement("div");
+  loading.className = "msg assistant";
+  loading.textContent = "AK is thinking...";
+  chat.appendChild(loading);
 
-form.addEventListener("submit", sendMessage);
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message })
+    });
+
+    const data = await response.json();
+    loading.remove();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI connection failed");
+    }
+
+    addMessage(data.reply || "No reply received.");
+
+  } catch (error) {
+    loading.remove();
+    addMessage("Sorry! " + error.message);
+  }
+});
 
 document.querySelectorAll(".chips button").forEach(button => {
   button.addEventListener("click", () => {
@@ -58,13 +85,9 @@ document.querySelector("#clear").addEventListener("click", () => {
   location.reload();
 });
 
-const oldHistory = localStorage.getItem("akchat-history");
-if (oldHistory) {
-  chat.innerHTML = oldHistory;
-}
-
 file.addEventListener("change", () => {
   preview.innerHTML = "";
+
   const selected = file.files[0];
 
   if (selected) {
@@ -73,3 +96,28 @@ file.addEventListener("change", () => {
     preview.appendChild(image);
   }
 });
+
+document.querySelector("#mic").addEventListener("click", () => {
+  const SR = window.SpeechRecognition ||
+             window.webkitSpeechRecognition;
+
+  if (!SR) {
+    alert("Voice input is not supported. Try Chrome.");
+    return;
+  }
+
+  const recognition = new SR();
+  recognition.lang = "ta-IN";
+
+  recognition.onresult = event => {
+    input.value = event.results[0][0].transcript;
+  };
+
+  recognition.start();
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js");
+  });
+}
