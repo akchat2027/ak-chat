@@ -4,6 +4,9 @@ const input = document.querySelector("#message");
 const file = document.querySelector("#image");
 const preview = document.querySelector("#preview");
 
+let selectedVoiceType = "male";
+
+// DISPLAY MESSAGE
 function addMessage(text, sender = "assistant") {
   const row = document.createElement("div");
   row.className = "msg " + sender;
@@ -26,12 +29,51 @@ function addMessage(text, sender = "assistant") {
   localStorage.setItem("akchat-history", chat.innerHTML);
 }
 
+// CHAT HISTORY
 const oldHistory = localStorage.getItem("akchat-history");
 
 if (oldHistory) {
   chat.innerHTML = oldHistory;
 }
 
+// VOICE OUTPUT
+function speakAK(text) {
+  if (!("speechSynthesis" in window)) {
+    alert("Voice is not supported. Try Chrome browser.");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  const voices = window.speechSynthesis.getVoices();
+
+  const isTamil = /[\u0B80-\u0BFF]/.test(text);
+  speech.lang = isTamil ? "ta-IN" : "en-IN";
+
+  const matchingVoices = voices.filter(voice =>
+    voice.lang.toLowerCase().startsWith(isTamil ? "ta" : "en")
+  );
+
+  const preferredVoice = matchingVoices.find(voice =>
+    selectedVoiceType === "male"
+      ? /male|david|ravi|daniel/i.test(voice.name)
+      : /female|zira|samantha|heera/i.test(voice.name)
+  );
+
+  if (preferredVoice) {
+    speech.voice = preferredVoice;
+  } else if (matchingVoices.length > 0) {
+    speech.voice = matchingVoices[0];
+  }
+
+  speech.pitch = selectedVoiceType === "male" ? 0.85 : 1.15;
+  speech.rate = 1;
+
+  window.speechSynthesis.speak(speech);
+}
+
+// SEND MESSAGE TO AI
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -65,7 +107,10 @@ form.addEventListener("submit", async (event) => {
       throw new Error(data.error || "AI connection failed");
     }
 
-    addMessage(data.reply || "No reply received.");
+    const reply = data.reply || "No reply received.";
+
+    addMessage(reply);
+    speakAK(reply);
 
   } catch (error) {
     loading.remove();
@@ -73,6 +118,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+// SUGGESTION BUTTONS
 document.querySelectorAll(".chips button").forEach(button => {
   button.addEventListener("click", () => {
     input.value = button.textContent;
@@ -80,11 +126,14 @@ document.querySelectorAll(".chips button").forEach(button => {
   });
 });
 
+// CLEAR CHAT
 document.querySelector("#clear").addEventListener("click", () => {
   localStorage.removeItem("akchat-history");
+  window.speechSynthesis?.cancel();
   location.reload();
 });
 
+// IMAGE PREVIEW
 file.addEventListener("change", () => {
   preview.innerHTML = "";
 
@@ -97,6 +146,7 @@ file.addEventListener("change", () => {
   }
 });
 
+// VOICE INPUT
 document.querySelector("#mic").addEventListener("click", () => {
   const SR = window.SpeechRecognition ||
              window.webkitSpeechRecognition;
@@ -116,127 +166,33 @@ document.querySelector("#mic").addEventListener("click", () => {
   recognition.start();
 });
 
+// MALE / FEMALE VOICE BUTTONS
+window.addEventListener("load", () => {
+  const box = document.createElement("div");
+
+  box.style.cssText =
+    "display:flex;gap:10px;justify-content:center;padding:12px;";
+
+  ["male", "female"].forEach(type => {
+    const button = document.createElement("button");
+
+    button.textContent =
+      type === "male" ? "👨 Male Voice" : "👩 Female Voice";
+
+    button.onclick = () => {
+      selectedVoiceType = type;
+      alert(type.toUpperCase() + " voice selected");
+    };
+
+    box.appendChild(button);
+  });
+
+  document.body.appendChild(box);
+});
+
+// SERVICE WORKER
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js");
   });
 }
-// AK CHAT Voice Output
-
-let selectedVoiceType = "male";
-
-function speakAK(text) {
-if (!("speechSynthesis" in window)) {
-alert("Voice is not supported in this browser.");
-return;
-}
-
-window.speechSynthesis.cancel();
-
-const speech = new SpeechSynthesisUtterance(text);
-const voices = window.speechSynthesis.getVoices();
-
-const tamil = /[\u0B80-\u0BFF]/.test(text);
-
-const language = tamil ? "ta-IN" : "en-IN";
-
-const matchingVoices = voices.filter(
-voice => voice.lang.toLowerCase().startsWith(
-tamil ? "ta" : "en"
-)
-);
-
-const preferredVoice = matchingVoices.find(voice =>
-selectedVoiceType === "male"
-? /male|david|ravi|daniel/i.test(voice.name)
-: /female|zira|samantha|heera/i.test(voice.name)
-);
-
-if (preferredVoice) {
-speech.voice = preferredVoice;
-} else if (matchingVoices.length > 0) {
-speech.voice = matchingVoices[0];
-}
-
-speech.lang = language;
-speech.rate = 1;
-speech.pitch = selectedVoiceType === "male" ? 0.85 : 1.15;
-
-window.speechSynthesis.speak(speech);
-}
-
-function createVoiceButtons() {
-const container = document.createElement("div");
-container.style.cssText =
-"display:flex;gap:8px;padding:10px;justify-content:center;";
-
-["male", "female"].forEach(type => {
-const button = document.createElement("button");
-button.textContent =
-type === "male" ? "👨 Male Voice" : "👩 Female Voice";
-
-button.onclick = () => {
-  selectedVoiceType = type;
-  alert(type.toUpperCase() + " voice selected");
-};
-
-container.appendChild(button);
-
-});
-
-document.body.appendChild(container);
-}
-
-window.addEventListener("load", () => {
-createVoiceButtons();
-});
-// AK CHAT Voice Output
-
-let selectedVoiceType = "male";
-
-function speakAK(text) {
-  if (!("speechSynthesis" in window)) {
-    alert("Voice not supported");
-    return;
-  }
-
-  window.speechSynthesis.cancel();
-
-  const speech = new SpeechSynthesisUtterance(text);
-  const voices = window.speechSynthesis.getVoices();
-
-  const isTamil = /[\u0B80-\u0BFF]/.test(text);
-  speech.lang = isTamil ? "ta-IN" : "en-IN";
-
-  const matchingVoice = voices.find(v =>
-    v.lang.toLowerCase().startsWith(isTamil ? "ta" : "en")
-  );
-
-  if (matchingVoice) speech.voice = matchingVoice;
-
-  speech.pitch = selectedVoiceType === "male" ? 0.85 : 1.15;
-  speech.rate = 1;
-
-  window.speechSynthesis.speak(speech);
-}
-
-// Voice selection buttons
-window.addEventListener("load", () => {
-  const box = document.createElement("div");
-  box.style.cssText =
-    "display:flex;gap:10px;justify-content:center;padding:12px;";
-
-  ["male", "female"].forEach(type => {
-    const btn = document.createElement("button");
-    btn.textContent = type === "male" ? "👨 Male Voice" : "👩 Female Voice";
-
-    btn.onclick = () => {
-      selectedVoiceType = type;
-      alert(type + " voice selected");
-    };
-
-    box.appendChild(btn);
-  });
-
-  document.body.appendChild(box);
-});
