@@ -14,22 +14,15 @@ export default async function handler(req, res) {
       });
     }
 
-    const { message, image } = req.body || {};
+    const { message = "", image = null } = req.body || {};
 
-    if (!message && !image) {
+    if (!message.trim() && !image) {
       return res.status(400).json({
         error: "Please enter a message or upload an image."
       });
     }
 
-    const content = [];
-
-    if (message) {
-      content.push({
-        type: "text",
-        text: message
-      });
-    }
+    let userContent;
 
     if (image) {
       if (
@@ -41,12 +34,20 @@ export default async function handler(req, res) {
         });
       }
 
-      content.push({
-        type: "image_url",
-        image_url: {
-          url: image
+      userContent = [
+        {
+          type: "text",
+          text: message.trim() || "Please describe this image in detail."
+        },
+        {
+          type: "image_url",
+          image_url: {
+            url: image
+          }
         }
-      });
+      ];
+    } else {
+      userContent = message;
     }
 
     const response = await fetch(
@@ -58,19 +59,20 @@ export default async function handler(req, res) {
           "Authorization": `Bearer ${apiKey}`
         },
         body: JSON.stringify({
-          model: "openai/gpt-oss-120b",
+          model: "qwen/qwen3.8-27b",
           messages: [
             {
               role: "system",
-              content: "You are AK CHAT, a friendly AI assistant. Reply naturally in Tamil, Tanglish or English based on the user's language. Understand uploaded images and answer questions about them."
+              content: "You are AK CHAT, a friendly AI assistant. Reply naturally in Tamil, Tanglish or English according to the user's language. Understand uploaded images carefully. Identify objects, phones, products and other visible details. If uncertain, clearly say so instead of guessing."
             },
             {
               role: "user",
-              content: image ? content : message
+              content: userContent
             }
           ],
           temperature: 0.7,
-          max_completion_tokens: 1024
+          max_completion_tokens: 1024,
+          stream: false
         })
       }
     );
@@ -82,10 +84,10 @@ export default async function handler(req, res) {
     try {
       data = JSON.parse(raw);
     } catch {
-      console.error("Groq returned invalid response:", raw);
+      console.error("Invalid Groq response:", raw);
 
       return res.status(502).json({
-        error: "Groq returned an invalid response."
+        error: "AI service returned an invalid response."
       });
     }
 
@@ -93,7 +95,7 @@ export default async function handler(req, res) {
       console.error("Groq API error:", data);
 
       return res.status(response.status).json({
-        error: data.error?.message || "Groq API request failed."
+        error: data.error?.message || "AI request failed."
       });
     }
 
@@ -104,10 +106,10 @@ export default async function handler(req, res) {
     });
 
   } catch (error) {
-    console.error("AK CHAT SERVER ERROR:", error);
+    console.error("AK CHAT ERROR:", error);
 
     return res.status(500).json({
-      error: error.message || "Server error. Please try again."
+      error: error.message || "Server error."
     });
   }
 }
