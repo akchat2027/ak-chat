@@ -1,3 +1,7 @@
+// =====================================
+// AK CHAT - COMPLETE APP.JS
+// =====================================
+
 const chat = document.querySelector("#chat");
 const form = document.querySelector("#composer");
 const input = document.querySelector("#message");
@@ -5,38 +9,117 @@ const file = document.querySelector("#image");
 const preview = document.querySelector("#preview");
 
 let selectedVoiceType = "male";
+let selectedImage = null;
 
+// =====================================
+// LOAD CHAT HISTORY
+// =====================================
+
+let chatHistory = [];
+
+try {
+  chatHistory = JSON.parse(
+    localStorage.getItem("akchat_history") || "[]"
+  );
+} catch {
+  chatHistory = [];
+}
+
+function saveHistory() {
+  localStorage.setItem(
+    "akchat_history",
+    JSON.stringify(chatHistory)
+  );
+}
+
+// =====================================
 // DISPLAY MESSAGE
-function addMessage(text, sender = "assistant") {
-  const row = document.createElement("div");
-  row.className = "msg " + sender;
+// =====================================
 
-  if (sender === "assistant") {
-    const avatar = document.createElement("div");
-    avatar.className = "avatar";
-    avatar.textContent = "AK";
-    row.appendChild(avatar);
-  }
+function addMessage(text, sender) {
+  const message = document.createElement("div");
 
-  const bubble = document.createElement("div");
-  bubble.className = "bubble";
-  bubble.textContent = text;
-  row.appendChild(bubble);
+  message.className = "message " + sender;
+  message.textContent = text;
 
-  chat.appendChild(row);
-  row.scrollIntoView({ behavior: "smooth", block: "end" });
+  chat.appendChild(message);
+  chat.scrollTop = chat.scrollHeight;
 
-  localStorage.setItem("akchat-history", chat.innerHTML);
+  chatHistory.push({
+    text,
+    sender
+  });
+
+  saveHistory();
 }
 
-// CHAT HISTORY
-const oldHistory = localStorage.getItem("akchat-history");
+function loadHistory() {
+  chat.innerHTML = "";
 
-if (oldHistory) {
-  chat.innerHTML = oldHistory;
+  chatHistory.forEach(item => {
+    const message = document.createElement("div");
+
+    message.className = "message " + item.sender;
+    message.textContent = item.text;
+
+    chat.appendChild(message);
+  });
+
+  chat.scrollTop = chat.scrollHeight;
 }
 
-// VOICE OUTPUT
+loadHistory();
+
+// =====================================
+// CLEAR CHAT
+// =====================================
+
+function clearChat() {
+  if (!confirm("Clear all chat history?")) return;
+
+  chatHistory = [];
+
+  localStorage.removeItem("akchat_history");
+
+  chat.innerHTML = "";
+}
+
+// =====================================
+// IMAGE UPLOAD AND PREVIEW
+// =====================================
+
+if (file) {
+  file.addEventListener("change", () => {
+    const selectedFile = file.files[0];
+
+    if (!selectedFile) return;
+
+    if (!selectedFile.type.startsWith("image/")) {
+      alert("Please select an image.");
+      file.value = "";
+      return;
+    }
+
+    selectedImage = selectedFile;
+
+    if (preview) {
+      preview.innerHTML = "";
+
+      const image = document.createElement("img");
+
+      image.src = URL.createObjectURL(selectedFile);
+      image.style.maxWidth = "150px";
+      image.style.borderRadius = "10px";
+
+      preview.appendChild(image);
+    }
+  });
+}
+
+// =====================================
+// MALE / FEMALE VOICE OUTPUT
+// =====================================
+
 function speakAK(text) {
   if (!("speechSynthesis" in window)) {
     alert("Voice is not supported. Try Chrome browser.");
@@ -46,132 +129,172 @@ function speakAK(text) {
   window.speechSynthesis.cancel();
 
   const speech = new SpeechSynthesisUtterance(text);
-  const voices = window.speechSynthesis.getVoices();
 
   const isTamil = /[\u0B80-\u0BFF]/.test(text);
-  speech.lang = isTamil ? "ta-IN" : "en-IN";
 
-  const matchingVoices = voices.filter(voice =>
+  speech.lang = isTamil ? "ta-IN" : "en-IN";
+  speech.rate = 0.9;
+  speech.volume = 1;
+
+  const voices = window.speechSynthesis.getVoices();
+
+  const languageVoices = voices.filter(voice =>
     voice.lang.toLowerCase().startsWith(isTamil ? "ta" : "en")
   );
 
-  const preferredVoice = matchingVoices.find(voice =>
-    selectedVoiceType === "male"
-      ? /male|david|ravi|daniel/i.test(voice.name)
-      : /female|zira|samantha|heera/i.test(voice.name)
+  const maleVoice = languageVoices.find(voice =>
+    /male|david|daniel|ravi|kumar/i.test(voice.name)
   );
 
-  if (preferredVoice) {
-    speech.voice = preferredVoice;
-  } else if (matchingVoices.length > 0) {
-    speech.voice = matchingVoices[0];
-  }
+  const femaleVoice = languageVoices.find(voice =>
+    /female|zira|samantha|heera/i.test(voice.name)
+  );
 
-  speech.pitch = selectedVoiceType === "male" ? 0.85 : 1.15;
-  speech.rate = 1;
+  if (selectedVoiceType === "male") {
+    if (maleVoice) speech.voice = maleVoice;
+    speech.pitch = 0.85;
+  } else {
+    if (femaleVoice) speech.voice = femaleVoice;
+    speech.pitch = 1.15;
+  }
 
   window.speechSynthesis.speak(speech);
 }
 
-// SEND MESSAGE TO AI
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
+// =====================================
+// VOICE INPUT - TAMIL / ENGLISH
+// =====================================
 
-  const message = input.value.trim();
-  if (!message) return;
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
 
-  const welcome = chat.querySelector(".welcome");
-  if (welcome) welcome.remove();
-
-  addMessage(message, "user");
-  input.value = "";
-
-  const loading = document.createElement("div");
-  loading.className = "msg assistant";
-  loading.textContent = "AK is thinking...";
-  chat.appendChild(loading);
-
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ message })
-    });
-
-    const data = await response.json();
-    loading.remove();
-
-    if (!response.ok) {
-      throw new Error(data.error || "AI connection failed");
-    }
-
-    const reply = data.reply || "No reply received.";
-
-    addMessage(reply);
-    speakAK(reply);
-
-  } catch (error) {
-    loading.remove();
-    addMessage("Sorry! " + error.message);
-  }
-});
-
-// SUGGESTION BUTTONS
-document.querySelectorAll(".chips button").forEach(button => {
-  button.addEventListener("click", () => {
-    input.value = button.textContent;
-    input.focus();
-  });
-});
-
-// CLEAR CHAT
-document.querySelector("#clear").addEventListener("click", () => {
-  localStorage.removeItem("akchat-history");
-  window.speechSynthesis?.cancel();
-  location.reload();
-});
-
-// IMAGE PREVIEW
-file.addEventListener("change", () => {
-  preview.innerHTML = "";
-
-  const selected = file.files[0];
-
-  if (selected) {
-    const image = document.createElement("img");
-    image.src = URL.createObjectURL(selected);
-    preview.appendChild(image);
-  }
-});
-
-// VOICE INPUT
-document.querySelector("#mic").addEventListener("click", () => {
-  const SR = window.SpeechRecognition ||
-             window.webkitSpeechRecognition;
-
-  if (!SR) {
-    alert("Voice input is not supported. Try Chrome.");
+function startVoiceInput() {
+  if (!SpeechRecognition) {
+    alert("Voice input is not supported. Use Chrome.");
     return;
   }
 
-  const recognition = new SR();
+  const recognition = new SpeechRecognition();
+
   recognition.lang = "ta-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
 
   recognition.onresult = event => {
     input.value = event.results[0][0].transcript;
   };
 
-  recognition.start();
-});
+  recognition.onerror = () => {
+    alert("Voice input failed. Please try again.");
+  };
 
-// MALE / FEMALE VOICE BUTTONS
-window.addEventListener("load", () => {
+  recognition.start();
+}
+
+// =====================================
+// AI CHAT - GROQ BACKEND
+// =====================================
+
+async function sendMessage(message) {
+  const loading = document.createElement("div");
+
+  loading.className = "message bot";
+  loading.textContent = "AK CHAT is thinking...";
+
+  chat.appendChild(loading);
+
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        message: message
+      })
+    });
+
+    const data = await response.json();
+
+    loading.remove();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI request failed.");
+    }
+
+    const reply = data.reply || "No response received.";
+
+    addMessage(reply, "bot");
+
+    speakAK(reply);
+
+  } catch (error) {
+    loading.remove();
+
+    addMessage(
+      "Error: " + error.message,
+      "bot"
+    );
+  }
+}
+
+// =====================================
+// SEND MESSAGE
+// =====================================
+
+if (form) {
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const message = input.value.trim();
+
+    if (!message && !selectedImage) return;
+
+    if (selectedImage) {
+      addMessage(
+        "Image selected: " + selectedImage.name,
+        "user"
+      );
+
+      alert(
+        "Image preview is ready. Image analysis needs backend support."
+      );
+
+      selectedImage = null;
+      file.value = "";
+
+      if (preview) preview.innerHTML = "";
+
+      if (!message) {
+        input.value = "";
+        return;
+      }
+    }
+
+    addMessage(message, "user");
+
+    input.value = "";
+
+    await sendMessage(message);
+  });
+}
+
+// =====================================
+// VOICE SELECTION BUTTONS
+// =====================================
+
+function createVoiceButtons() {
   const box = document.createElement("div");
 
-  box.style.cssText =
-    "display:flex;gap:10px;justify-content:center;padding:12px;";
+  box.style.display = "flex";
+  box.style.gap = "10px";
+  box.style.padding = "10px";
+  box.style.flexWrap = "wrap";
 
   ["male", "female"].forEach(type => {
     const button = document.createElement("button");
@@ -181,18 +304,43 @@ window.addEventListener("load", () => {
 
     button.onclick = () => {
       selectedVoiceType = type;
+
       alert(type.toUpperCase() + " voice selected");
     };
 
     box.appendChild(button);
   });
 
-  document.body.appendChild(box);
-});
+  const micButton = document.createElement("button");
 
+  micButton.textContent = "🎤 Voice Input";
+
+  micButton.onclick = startVoiceInput;
+
+  box.appendChild(micButton);
+
+  const clearButton = document.createElement("button");
+
+  clearButton.textContent = "🗑️ Clear Chat";
+
+  clearButton.onclick = clearChat;
+
+  box.appendChild(clearButton);
+
+  document.body.appendChild(box);
+}
+
+createVoiceButtons();
+
+// =====================================
 // SERVICE WORKER
+// =====================================
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js");
+    navigator.serviceWorker.register("/sw.js")
+      .catch(error => {
+        console.log("Service worker error:", error);
+      });
   });
 }
