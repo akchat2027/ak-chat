@@ -121,3 +121,72 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js");
   });
 }
+// AK CHAT Voice Output
+
+let selectedVoiceType = "male";
+
+function speakAK(text) {
+if (!("speechSynthesis" in window)) {
+alert("Voice is not supported in this browser.");
+return;
+}
+
+window.speechSynthesis.cancel();
+
+const speech = new SpeechSynthesisUtterance(text);
+const voices = window.speechSynthesis.getVoices();
+
+const tamil = /[\u0B80-\u0BFF]/.test(text);
+
+const language = tamil ? "ta-IN" : "en-IN";
+
+const matchingVoices = voices.filter(
+voice => voice.lang.toLowerCase().startsWith(
+tamil ? "ta" : "en"
+)
+);
+
+const preferredVoice = matchingVoices.find(voice =>
+selectedVoiceType === "male"
+? /male|david|ravi|daniel/i.test(voice.name)
+: /female|zira|samantha|heera/i.test(voice.name)
+);
+
+if (preferredVoice) {
+speech.voice = preferredVoice;
+} else if (matchingVoices.length > 0) {
+speech.voice = matchingVoices[0];
+}
+
+speech.lang = language;
+speech.rate = 1;
+speech.pitch = selectedVoiceType === "male" ? 0.85 : 1.15;
+
+window.speechSynthesis.speak(speech);
+}
+
+function createVoiceButtons() {
+const container = document.createElement("div");
+container.style.cssText =
+"display:flex;gap:8px;padding:10px;justify-content:center;";
+
+["male", "female"].forEach(type => {
+const button = document.createElement("button");
+button.textContent =
+type === "male" ? "👨 Male Voice" : "👩 Female Voice";
+
+button.onclick = () => {
+  selectedVoiceType = type;
+  alert(type.toUpperCase() + " voice selected");
+};
+
+container.appendChild(button);
+
+});
+
+document.body.appendChild(container);
+}
+
+window.addEventListener("load", () => {
+createVoiceButtons();
+});
