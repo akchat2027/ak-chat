@@ -49,3 +49,4 @@ async function sendMessage(message, imageFile = null) {
     addMessage("Error: " + error.message, "bot");
   }
 }
+
