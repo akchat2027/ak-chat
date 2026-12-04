@@ -10,7 +10,7 @@ export default async function handler(req, res) {
 
     if (!apiKey) {
       return res.status(500).json({
-        error: "Groq API key is missing."
+        error: "GROQ_API_KEY is missing in Vercel."
       });
     }
 
@@ -62,11 +62,11 @@ export default async function handler(req, res) {
           messages: [
             {
               role: "system",
-              content: "You are AK CHAT, a friendly AI assistant. Understand uploaded images and answer questions about them. Reply in the user's language."
+              content: "You are AK CHAT, a friendly AI assistant. Reply naturally in Tamil, Tanglish or English based on the user's language. Understand uploaded images and answer questions about them."
             },
             {
               role: "user",
-              content: content
+              content: image ? content : message
             }
           ],
           temperature: 0.7,
@@ -75,23 +75,39 @@ export default async function handler(req, res) {
       }
     );
 
-    const data = await response.json();
+    const raw = await response.text();
 
-    if (!response.ok) {
-      return res.status(500).json({
-        error: data.error?.message || "AI request failed."
+    let data;
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      console.error("Groq returned invalid response:", raw);
+
+      return res.status(502).json({
+        error: "Groq returned an invalid response."
       });
     }
 
+    if (!response.ok) {
+      console.error("Groq API error:", data);
+
+      return res.status(response.status).json({
+        error: data.error?.message || "Groq API request failed."
+      });
+    }
+
+    const reply = data.choices?.[0]?.message?.content;
+
     return res.status(200).json({
-      reply:
-        data.choices?.[0]?.message?.content ||
-        "No response received."
+      reply: reply || "No response received."
     });
 
   } catch (error) {
+    console.error("AK CHAT SERVER ERROR:", error);
+
     return res.status(500).json({
-      error: "Server error. Please try again."
+      error: error.message || "Server error. Please try again."
     });
   }
-)
+}
