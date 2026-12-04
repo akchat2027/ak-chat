@@ -33,30 +33,13 @@ function addMessage(text, type, imageUrl = null) {
   row.appendChild(bubble);
   chat.appendChild(row);
   chat.scrollTop = chat.scrollHeight;
-
-  return row;
-} {
-  const row = document.createElement("div");
-  row.className = "msg " + (type === "user" ? "user" : "assistant");
-
-  const bubble = document.createElement("div");
-  bubble.className = "bubble";
-  bubble.textContent = text;
-
-  row.appendChild(bubble);
-  chat.appendChild(row);
-
-  chat.scrollTop = chat.scrollHeight;
   return row;
 }
 
 async function sendMessage(message, imageFile = null) {
-  let loading;
-
-  
-
-  loading = addMessage("AK CHAT is thinking...", "bot");
   sendBtn.disabled = true;
+
+  const loading = addMessage("AK CHAT is thinking...", "bot");
 
   try {
     let image = null;
@@ -69,11 +52,12 @@ async function sendMessage(message, imageFile = null) {
         reader.readAsDataURL(imageFile);
       });
     }
-addMessage(
-  message || "Please describe this image.",
-  "user",
-  image
-);
+
+    addMessage(
+      message || (image ? "Please describe this image." : ""),
+      "user",
+      image
+    );
 
     const response = await fetch("/api/chat", {
       method: "POST",
@@ -84,13 +68,7 @@ addMessage(
     });
 
     const raw = await response.text();
-    let data;
-
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      throw new Error("Server returned an invalid response.");
-    }
+    const data = JSON.parse(raw);
 
     loading.remove();
 
@@ -108,7 +86,6 @@ addMessage(
   }
 }
 
-// GO button and Enter key
 form.addEventListener("submit", function(event) {
   event.preventDefault();
 
@@ -124,7 +101,6 @@ form.addEventListener("submit", function(event) {
   sendMessage(message, imageFile);
 });
 
-// Image preview
 imageInput.addEventListener("change", function() {
   preview.innerHTML = "";
 
@@ -144,12 +120,10 @@ imageInput.addEventListener("change", function() {
   preview.appendChild(img);
 });
 
-// Clear chat
 clearBtn.addEventListener("click", function() {
   chat.innerHTML = "";
 });
 
-// Welcome suggestion buttons
 document.querySelectorAll(".chips button").forEach(button => {
   button.addEventListener("click", function() {
     input.value = button.textContent;
@@ -157,7 +131,6 @@ document.querySelectorAll(".chips button").forEach(button => {
   });
 });
 
-// Voice input
 const mic = document.getElementById("mic");
 
 if ("webkitSpeechRecognition" in window) {
