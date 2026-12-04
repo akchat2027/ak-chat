@@ -53,9 +53,7 @@ function addMessage(text, type, imageUrl = null) {
 async function sendMessage(message, imageFile = null) {
   let loading;
 
-  if (message) {
-    addMessage(message, "user");
-  }
+  
 
   loading = addMessage("AK CHAT is thinking...", "bot");
   sendBtn.disabled = true;
@@ -71,6 +69,11 @@ async function sendMessage(message, imageFile = null) {
         reader.readAsDataURL(imageFile);
       });
     }
+addMessage(
+  message || "Please describe this image.",
+  "user",
+  image
+);
 
     const response = await fetch("/api/chat", {
       method: "POST",
