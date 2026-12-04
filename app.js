@@ -190,3 +190,53 @@ document.body.appendChild(container);
 window.addEventListener("load", () => {
 createVoiceButtons();
 });
+// AK CHAT Voice Output
+
+let selectedVoiceType = "male";
+
+function speakAK(text) {
+  if (!("speechSynthesis" in window)) {
+    alert("Voice not supported");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  const voices = window.speechSynthesis.getVoices();
+
+  const isTamil = /[\u0B80-\u0BFF]/.test(text);
+  speech.lang = isTamil ? "ta-IN" : "en-IN";
+
+  const matchingVoice = voices.find(v =>
+    v.lang.toLowerCase().startsWith(isTamil ? "ta" : "en")
+  );
+
+  if (matchingVoice) speech.voice = matchingVoice;
+
+  speech.pitch = selectedVoiceType === "male" ? 0.85 : 1.15;
+  speech.rate = 1;
+
+  window.speechSynthesis.speak(speech);
+}
+
+// Voice selection buttons
+window.addEventListener("load", () => {
+  const box = document.createElement("div");
+  box.style.cssText =
+    "display:flex;gap:10px;justify-content:center;padding:12px;";
+
+  ["male", "female"].forEach(type => {
+    const btn = document.createElement("button");
+    btn.textContent = type === "male" ? "👨 Male Voice" : "👩 Female Voice";
+
+    btn.onclick = () => {
+      selectedVoiceType = type;
+      alert(type + " voice selected");
+    };
+
+    box.appendChild(btn);
+  });
+
+  document.body.appendChild(box);
+});
