@@ -6,7 +6,36 @@ const imageInput = document.getElementById("image");
 const preview = document.getElementById("preview");
 const clearBtn = document.getElementById("clear");
 
-function addMessage(text, type) {
+function addMessage(text, type, imageUrl = null) {
+  const row = document.createElement("div");
+  row.className = "msg " + (type === "user" ? "user" : "assistant");
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+
+  if (imageUrl) {
+    const img = document.createElement("img");
+    img.src = imageUrl;
+    img.alt = "Uploaded image";
+    img.style.maxWidth = "220px";
+    img.style.width = "100%";
+    img.style.borderRadius = "12px";
+    img.style.marginBottom = "8px";
+    bubble.appendChild(img);
+  }
+
+  if (text) {
+    const textElement = document.createElement("div");
+    textElement.textContent = text;
+    bubble.appendChild(textElement);
+  }
+
+  row.appendChild(bubble);
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+
+  return row;
+} {
   const row = document.createElement("div");
   row.className = "msg " + (type === "user" ? "user" : "assistant");
 
