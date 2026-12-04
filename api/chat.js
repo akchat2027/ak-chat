@@ -10,22 +10,46 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "Groq API key missing." });
     }
 
-    const { message = "", image = null } = req.body || {};
+    const {
+      message = "",
+      image = null,
+      history = []
+    } = req.body || {};
 
-    if (!message.trim() && !image) {
-      return res.status(400).json({ error: "Enter a message or upload an image." });
+    if (
+      typeof message !== "string" ||
+      (!message.trim() && !image)
+    ) {
+      return res.status(400).json({
+        error: "Enter a message or upload an image."
+      });
     }
 
-    let userContent = message;
+    if (image && (
+      typeof image !== "string" ||
+      !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(image)
+    )) {
+      return res.status(400).json({
+        error: "Invalid image format."
+      });
+    }
+
+    const safeHistory = Array.isArray(history)
+      ? history.slice(-12)
+          .filter(item =>
+            item &&
+            ["user", "assistant"].includes(item.role) &&
+            typeof item.content === "string"
+          )
+          .map(item => ({
+            role: item.role,
+            content: item.content.slice(0, 4000)
+          }))
+      : [];
+
+    let userContent = message.trim();
 
     if (image) {
-      if (
-        typeof image !== "string" ||
-        !/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(image)
-      ) {
-        return res.status(400).json({ error: "Invalid image format." });
-      }
-
       userContent = [
         {
           type: "text",
@@ -51,8 +75,9 @@ export default async function handler(req, res) {
           messages: [
             {
               role: "system",
-              content: "You are AK CHAT. Reply in Tamil, Tanglish or English according to the user. Understand images and describe visible objects accurately. Do not guess uncertain details."
+              content: "You are AK CHAT. Reply in Tamil, Tanglish or English according to the user. Use previous conversation messages when relevant. Understand images and describe visible objects accurately. Do not guess uncertain details."
             },
+            ...safeHistory,
             {
               role: "user",
               content: userContent
@@ -90,7 +115,7 @@ export default async function handler(req, res) {
     console.error("AK CHAT ERROR:", error);
 
     return res.status(500).json({
-      error: error.message || "Server error."
+      error: "Server error. Please try again."
     });
   }
 }
